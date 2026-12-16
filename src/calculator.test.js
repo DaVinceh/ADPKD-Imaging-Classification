@@ -1,20 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateEgfr2021,
   calculateAgeBoundaries,
-  calculateEllipsoidVolume,
+  calculateEllipsoidVolumeMm,
   calculateTotalKidneyVolume,
   classifyAdpkd,
+  projectEgfrByClassification,
 } from './calculator.js';
 
-test('ellipsoid equation returns the volume of one kidney in mL', () => {
+test('ellipsoid equation averages sagittal and coronal lengths and converts mm³ to mL', () => {
   assert.ok(
-    Math.abs(calculateEllipsoidVolume(10, 5, 4) - 104.719755) < 0.00001,
+    Math.abs(
+      calculateEllipsoidVolumeMm({
+        sagittalLengthMm: 100,
+        coronalLengthMm: 110,
+        widthMm: 50,
+        depthMm: 40,
+      }) - 109.955743,
+    ) < 0.00001,
   );
 });
 
 test('invalid dimensions and total volumes are rejected', () => {
-  assert.throws(() => calculateEllipsoidVolume(0, 5, 4), RangeError);
+  assert.throws(
+    () =>
+      calculateEllipsoidVolumeMm({
+        sagittalLengthMm: 0,
+        coronalLengthMm: 110,
+        widthMm: 50,
+        depthMm: 40,
+      }),
+    RangeError,
+  );
   assert.throws(
     () =>
       calculateTotalKidneyVolume({
@@ -34,13 +52,13 @@ test('age-adjusted limits use the published annual growth cutoffs', () => {
 
 test('classification uses height-adjusted TKV and places exact cutoffs in the higher class', () => {
   const limits = calculateAgeBoundaries(50);
-  const heightCm = 170;
+  const heightM = 1.7;
 
   assert.equal(
     classifyAdpkd({
       age: 50,
-      heightCm,
-      totalKidneyVolumeMl: 249 * (heightCm / 100),
+      heightM,
+      totalKidneyVolumeMl: 249 * heightM,
     }).className,
     '1A',
   );
@@ -49,8 +67,8 @@ test('classification uses height-adjusted TKV and places exact cutoffs in the hi
     assert.equal(
       classifyAdpkd({
         age: 50,
-        heightCm,
-        totalKidneyVolumeMl: (boundary.htTkv * heightCm) / 100,
+        heightM,
+        totalKidneyVolumeMl: boundary.htTkv * heightM,
       }).className,
       `1${String.fromCharCode(66 + index)}`,
     );
@@ -60,7 +78,40 @@ test('classification uses height-adjusted TKV and places exact cutoffs in the hi
 test('invalid ages and heights are rejected', () => {
   assert.throws(() => calculateAgeBoundaries(14), RangeError);
   assert.throws(
-    () => classifyAdpkd({ age: 50, heightCm: 90, totalKidneyVolumeMl: 500 }),
+    () => classifyAdpkd({ age: 50, heightM: 0.9, totalKidneyVolumeMl: 500 }),
+    RangeError,
+  );
+});
+
+test('2021 CKD-EPI estimates eGFR without a race input', () => {
+  const egfr = calculateEgfr2021({
+    serumCreatinineMgDl: 1.2,
+    age: 50,
+    sex: 'male',
+  });
+  assert.ok(Math.abs(egfr - 73.67353) < 0.01);
+});
+
+test('future eGFR projection applies the published class and sex slope', () => {
+  const projection = projectEgfrByClassification({
+    currentEgfr: 73.67353,
+    className: '1C',
+    sex: 'male',
+    years: 5,
+  });
+  assert.equal(projection.annualSlope, -2.63);
+  assert.ok(Math.abs(projection.futureEgfr - 60.52353) < 0.01);
+});
+
+test('future eGFR projection rejects negative or out-of-range estimates', () => {
+  assert.throws(
+    () =>
+      projectEgfrByClassification({
+        currentEgfr: 10,
+        className: '1E',
+        sex: 'male',
+        years: 5,
+      }),
     RangeError,
   );
 });

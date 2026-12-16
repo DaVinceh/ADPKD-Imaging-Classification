@@ -1,17 +1,37 @@
 import { useState } from 'react';
 import {
-  calculateTotalKidneyVolume,
+  calculateEgfr2021,
+  calculateKidneyVolumeBreakdown,
   classifyAdpkd,
+  projectEgfrByClassification,
 } from './calculator.js';
 
 const initialInputs = {
   age: '',
-  heightCm: '',
+  heightM: '',
   morphology: '',
   source: 'measured',
   measuredTkv: '',
-  left: { length: '', width: '', depth: '' },
-  right: { length: '', width: '', depth: '' },
+  left: {
+    sagittalLengthMm: '',
+    coronalLengthMm: '',
+    widthMm: '',
+    depthMm: '',
+  },
+  right: {
+    sagittalLengthMm: '',
+    coronalLengthMm: '',
+    widthMm: '',
+    depthMm: '',
+  },
+};
+
+const initialEgfrInputs = {
+  creatinine: '',
+  age: '',
+  sex: '',
+  className: '',
+  years: '',
 };
 
 const classDescriptions = {
@@ -22,8 +42,18 @@ const classDescriptions = {
   '1E': 'Highest estimated kidney growth range',
 };
 
+const egfrSlopes = {
+  male: { '1A': -0.23, '1B': -1.33, '1C': -2.63, '1D': -3.48, '1E': -4.78 },
+  female: { '1A': 0.03, '1B': -1.13, '1C': -2.43, '1D': -3.29, '1E': -4.58 },
+};
+
 const numberFormat = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
+});
+
+const slopeFormat = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
 });
 
 function NumberField({ label, value, onChange, unit, min, max, step = 'any' }) {
@@ -52,16 +82,17 @@ function KidneyDimensions({ side, values, onChange }) {
     <fieldset className="kidney-fields">
       <legend>{side} kidney</legend>
       {[
-        ['length', 'Length'],
-        ['width', 'Width'],
-        ['depth', 'Depth'],
+        ['sagittalLengthMm', 'Sagittal length'],
+        ['coronalLengthMm', 'Coronal length'],
+        ['widthMm', 'Width'],
+        ['depthMm', 'Depth'],
       ].map(([key, label]) => (
         <NumberField
           key={key}
           label={label}
-          unit="cm"
-          min="0.1"
-          max="40"
+          unit="mm"
+          min="1"
+          max="400"
           value={values[key]}
           onChange={(event) => onChange(side.toLowerCase(), key, event.target.value)}
         />
@@ -90,6 +121,9 @@ function App() {
   const [inputs, setInputs] = useState(initialInputs);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [egfrInputs, setEgfrInputs] = useState(initialEgfrInputs);
+  const [egfrResult, setEgfrResult] = useState(null);
+  const [egfrError, setEgfrError] = useState('');
 
   function updateField(key, value) {
     setResult(null);
@@ -106,6 +140,48 @@ function App() {
     }));
   }
 
+  function updateEgfrField(key, value) {
+    setEgfrResult(null);
+    setEgfrError('');
+    setEgfrInputs((current) => ({ ...current, [key]: value }));
+  }
+
+  function loadClassificationExample(source) {
+    setInputs({
+      age: '50',
+      heightM: '1.7',
+      morphology: 'typical',
+      source,
+      measuredTkv: source === 'measured' ? '1000' : '',
+      left: {
+        sagittalLengthMm: '132',
+        coronalLengthMm: '135',
+        widthMm: '78',
+        depthMm: '73',
+      },
+      right: {
+        sagittalLengthMm: '140',
+        coronalLengthMm: '142',
+        widthMm: '80',
+        depthMm: '75',
+      },
+    });
+    setResult(null);
+    setError('');
+  }
+
+  function loadEgfrExample() {
+    setEgfrInputs({
+      creatinine: '1.2',
+      age: '50',
+      sex: 'male',
+      className: '1C',
+      years: '5',
+    });
+    setEgfrResult(null);
+    setEgfrError('');
+  }
+
   function handleSubmit(event) {
     event.preventDefault();
     setError('');
@@ -119,30 +195,51 @@ function App() {
     }
 
     try {
-      const totalKidneyVolumeMl = calculateTotalKidneyVolume({
+      const volumes = calculateKidneyVolumeBreakdown({
         source: inputs.source,
         measuredTkv: Number(inputs.measuredTkv),
-        left: {
-          length: Number(inputs.left.length),
-          width: Number(inputs.left.width),
-          depth: Number(inputs.left.depth),
-        },
-        right: {
-          length: Number(inputs.right.length),
-          width: Number(inputs.right.width),
-          depth: Number(inputs.right.depth),
-        },
+        left: Object.fromEntries(
+          Object.entries(inputs.left).map(([key, value]) => [key, Number(value)]),
+        ),
+        right: Object.fromEntries(
+          Object.entries(inputs.right).map(([key, value]) => [key, Number(value)]),
+        ),
       });
 
-      setResult(
-        classifyAdpkd({
+      setResult({
+        ...classifyAdpkd({
           age: Number(inputs.age),
-          heightCm: Number(inputs.heightCm),
-          totalKidneyVolumeMl,
+          heightM: Number(inputs.heightM),
+          totalKidneyVolumeMl: volumes.totalKidneyVolumeMl,
         }),
-      );
+        ...volumes,
+      });
     } catch (calculationError) {
       setError(calculationError.message);
+    }
+  }
+
+  function handleEgfrSubmit(event) {
+    event.preventDefault();
+    setEgfrError('');
+    setEgfrResult(null);
+
+    try {
+      const currentEgfr = calculateEgfr2021({
+        serumCreatinineMgDl: Number(egfrInputs.creatinine),
+        age: Number(egfrInputs.age),
+        sex: egfrInputs.sex,
+      });
+      const projection = projectEgfrByClassification({
+        currentEgfr,
+        className: egfrInputs.className,
+        sex: egfrInputs.sex,
+        years: Number(egfrInputs.years),
+      });
+
+      setEgfrResult({ ...projection, className: egfrInputs.className });
+    } catch (calculationError) {
+      setEgfrError(calculationError.message);
     }
   }
 
@@ -166,6 +263,7 @@ function App() {
         </a>
         <nav className="top-nav" aria-label="Main navigation">
           <a href="#calculator">Calculator</a>
+          <a href="#egfr">eGFR estimate</a>
           <a href="#method">Method</a>
           <a href="#safety">Important information</a>
         </nav>
@@ -234,12 +332,12 @@ function App() {
                     onChange={(event) => updateField('age', event.target.value)}
                   />
                   <NumberField
-                    label="Height"
-                    unit="cm"
-                    min="100"
-                    max="250"
-                    value={inputs.heightCm}
-                    onChange={(event) => updateField('heightCm', event.target.value)}
+                    label="Patient height"
+                    unit="m"
+                    min="1"
+                    max="2.5"
+                    value={inputs.heightM}
+                    onChange={(event) => updateField('heightM', event.target.value)}
                   />
                 </div>
                 <div className="morphology-check">
@@ -265,7 +363,7 @@ function App() {
               <div className="card">
                 <div className="card-heading">
                   <span className="card-icon"><Icon name="plus" /></span>
-                  <div><h3>Total kidney volume</h3><p>Choose the available measurement method.</p></div>
+                  <div><h3>Total kidney volume</h3><p>Calculate from MRI/CT dimensions or enter a prior measured TKV.</p></div>
                 </div>
                 <div className="method-options">
                   <label className={`method-option ${inputs.source === 'measured' ? 'selected' : ''}`}>
@@ -276,7 +374,7 @@ function App() {
                       checked={inputs.source === 'measured'}
                       onChange={() => updateField('source', 'measured')}
                     />
-                    <span><strong>Measured TKV</strong><small>Enter volume from imaging software</small></span>
+                    <span><strong>Prior measured / stereology</strong><small>Enter previously measured total volume</small></span>
                     <span className="radio-dot" />
                   </label>
                   <label className={`method-option ${inputs.source === 'ellipsoid' ? 'selected' : ''}`}>
@@ -287,7 +385,7 @@ function App() {
                       checked={inputs.source === 'ellipsoid'}
                       onChange={() => updateField('source', 'ellipsoid')}
                     />
-                    <span><strong>Ellipsoid estimate</strong><small>Calculate from three dimensions per kidney</small></span>
+                    <span><strong>MRI / CT ellipsoid</strong><small>Use four image measurements per kidney</small></span>
                     <span className="radio-dot" />
                   </label>
                 </div>
@@ -303,18 +401,24 @@ function App() {
                       onChange={(event) => updateField('measuredTkv', event.target.value)}
                     />
                     <p className="field-hint">
-                      Enter the combined volume of both kidneys from the imaging report.
+                      Enter the combined TKV in mL, for example a prior stereology measurement.
                     </p>
                   </div>
                 ) : (
                   <div className="kidney-grid">
-                    <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
                     <KidneyDimensions side="Right" values={inputs.right} onChange={updateKidney} />
+                    <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
                     <p className="ellipsoid-note">
-                      Each kidney is estimated separately, then the two volumes are added.
+                      Length is the mean of sagittal and coronal measurements. Each volume is calculated in mm³, converted to mL, then added.
                     </p>
                   </div>
                 )}
+              </div>
+
+              <div className="sample-actions">
+                <span>Try sample data:</span>
+                <button type="button" onClick={() => loadClassificationExample('ellipsoid')}>MRI / CT dimensions</button>
+                <button type="button" onClick={() => loadClassificationExample('measured')}>Prior measured TKV</button>
               </div>
 
               {error && <div className="error-message" role="alert">{error}</div>}
@@ -345,6 +449,12 @@ function App() {
                   <div className="result-stats">
                     <div><span>Height-adjusted TKV</span><strong>{numberFormat.format(result.htTkv)} <small>mL/m</small></strong></div>
                     <div><span>Total kidney volume</span><strong>{numberFormat.format(result.totalKidneyVolumeMl)} <small>mL</small></strong></div>
+                    {result.rightKidneyVolumeMl !== null && (
+                      <>
+                        <div><span>Right kidney volume</span><strong>{numberFormat.format(result.rightKidneyVolumeMl)} <small>mL</small></strong></div>
+                        <div><span>Left kidney volume</span><strong>{numberFormat.format(result.leftKidneyVolumeMl)} <small>mL</small></strong></div>
+                      </>
+                    )}
                   </div>
                   <div className="class-scale" aria-label={`Classification 1A to 1E; result is ${result.className}`}>
                     {Array.from({ length: numberOfClasses }, (_, index) => {
@@ -377,6 +487,112 @@ function App() {
           </aside>
         </section>
 
+        <section className="egfr-layout" id="egfr">
+          <div className="egfr-form-column">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">RESEARCH-MODEL PROJECTION</span>
+                <h2>Estimate current and future eGFR</h2>
+              </div>
+              <span className="step-count">OPTIONAL</span>
+            </div>
+            <form className="card egfr-form" onSubmit={handleEgfrSubmit}>
+              <div className="card-heading">
+                <span className="card-icon"><Icon name="plus" /></span>
+                <div>
+                  <h3>eGFR inputs</h3>
+                  <p>Current eGFR uses the 2021 race-free CKD-EPI equation.</p>
+                </div>
+              </div>
+              <div className="egfr-fields">
+                <NumberField
+                  label="Serum creatinine"
+                  unit="mg/dL"
+                  min="0.1"
+                  max="20"
+                  value={egfrInputs.creatinine}
+                  onChange={(event) => updateEgfrField('creatinine', event.target.value)}
+                />
+                <NumberField
+                  label="Age"
+                  unit="years"
+                  min="18"
+                  max="120"
+                  step="1"
+                  value={egfrInputs.age}
+                  onChange={(event) => updateEgfrField('age', event.target.value)}
+                />
+                <label className="field">
+                  <span className="field-label">Sex used by CKD-EPI equation</span>
+                  <select
+                    value={egfrInputs.sex}
+                    onChange={(event) => updateEgfrField('sex', event.target.value)}
+                    required
+                  >
+                    <option value="">Select</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="field-label">ADPKD imaging class</span>
+                  <select
+                    value={egfrInputs.className}
+                    onChange={(event) => updateEgfrField('className', event.target.value)}
+                    required
+                  >
+                    <option value="">Select class</option>
+                    {Object.keys(egfrSlopes.male).map((className) => (
+                      <option key={className} value={className}>{className}</option>
+                    ))}
+                  </select>
+                </label>
+                <NumberField
+                  label="Projection time"
+                  unit="years"
+                  min="0"
+                  max="15"
+                  value={egfrInputs.years}
+                  onChange={(event) => updateEgfrField('years', event.target.value)}
+                />
+              </div>
+              <p className="field-hint race-free-note">
+                This calculator uses the race-free CKD-EPI 2021 equation rather than a legacy race-based equation.
+              </p>
+              {egfrError && <div className="error-message" role="alert">{egfrError}</div>}
+              <div className="form-actions">
+                <button className="primary-button" type="submit">
+                  Calculate eGFR <span aria-hidden="true">→</span>
+                </button>
+                <button className="reset-button" type="button" onClick={loadEgfrExample}>
+                  Load sample data
+                </button>
+              </div>
+            </form>
+          </div>
+          <aside className={`egfr-result-card ${egfrResult ? 'has-result' : ''}`} aria-live="polite">
+            <span className="section-kicker">CALCULATED RESULTS</span>
+            {egfrResult ? (
+              <>
+                <h3>Current eGFR</h3>
+                <strong className="egfr-value">{numberFormat.format(egfrResult.currentEgfr)} <small>mL/min/1.73m²</small></strong>
+                <div className="egfr-projection">
+                  <span>Class {egfrResult.className} annual slope</span>
+                  <b>{slopeFormat.format(egfrResult.annualSlope)} <small>mL/min/1.73m²/year</small></b>
+                </div>
+                <h3>Illustrative eGFR after {egfrResult.years} years</h3>
+                <strong className="egfr-value future-value">{numberFormat.format(egfrResult.futureEgfr)} <small>mL/min/1.73m²</small></strong>
+                <p className="projection-disclaimer">A cohort-based linear estimate, not an individualized forecast.</p>
+              </>
+            ) : (
+              <div className="egfr-empty">
+                <h3>Results appear here</h3>
+                <p>Enter creatinine, age, sex, class, and a time horizon to calculate an estimate.</p>
+              </div>
+            )}
+          </aside>
+        </section>
+
         <section className="method-section" id="method">
           <div className="method-intro">
             <span className="section-kicker">HOW THE ESTIMATE WORKS</span>
@@ -391,8 +607,8 @@ function App() {
               <span className="formula-number">01</span>
               <div>
                 <h3>Estimate each kidney’s volume</h3>
-                <p className="equation">V = (π ÷ 6) × length × width × depth</p>
-                <p className="formula-detail">Dimensions in cm produce a volume in mL. Apply to each kidney and add both volumes. Use a radiology-measured TKV when available.</p>
+                <p className="equation">V (mL) = (π ÷ 6) × ((sagittal + coronal) ÷ 2) × width × depth ÷ 1000</p>
+                <p className="formula-detail">All four image measurements are entered in mm. The sagittal and coronal lengths are averaged; mm³ is divided by 1000 to convert to mL. Calculate each kidney separately, then add them.</p>
               </div>
             </article>
             <article className="formula-item">
@@ -400,7 +616,7 @@ function App() {
               <div>
                 <h3>Adjust total volume for height</h3>
                 <p className="equation">HtTKV = TKV ÷ height (m)</p>
-                <p className="formula-detail">Convert height from centimeters to meters first: height (m) = height (cm) ÷ 100. Result is expressed in mL/m.</p>
+                <p className="formula-detail">Use height in meters. For a previously measured TKV (including stereology), enter that TKV directly and skip the ellipsoid dimensions.</p>
               </div>
             </article>
             <article className="formula-item">
@@ -408,13 +624,29 @@ function App() {
               <div>
                 <h3>Compare with age-specific limits</h3>
                 <p className="equation">Limit = 150 × (1 + r)<sup>age</sup></p>
-                <p className="formula-detail">Use r = 0.015, 0.03, 0.045, and 0.06 for the four boundaries. The resulting intervals map to classes 1A through 1E.</p>
+                <p className="formula-detail">Use r = 0.015, 0.03, 0.045, and 0.06 for boundaries C1–C4. Class 1A is below C1; 1B is C1–C2; 1C is C2–C3; 1D is C3–C4; 1E is at or above C4.</p>
               </div>
             </article>
             <div className="formula-example">
               <span className="example-tag">FORMULA REFERENCE</span>
               <p>Age boundaries correspond to estimated annual TKV growth rates of <strong>1.5%, 3.0%, 4.5%, and 6.0%</strong>.</p>
             </div>
+            <article className="formula-item egfr-equation">
+              <span className="formula-number">04</span>
+              <div>
+                <h3>Calculate current eGFR (2021 CKD-EPI)</h3>
+                <p className="equation">142 × min(Scr/κ, 1)<sup>α</sup> × max(Scr/κ, 1)<sup>−1.2</sup> × 0.9938<sup>Age</sup> × 1.012 (female)</p>
+                <p className="formula-detail">Scr is an IDMS-standardized serum creatinine in mg/dL. For females κ=0.7 and α=−0.241; for males κ=0.9 and α=−0.302. This equation is race-free.</p>
+              </div>
+            </article>
+            <article className="formula-item egfr-equation">
+              <span className="formula-number">05</span>
+              <div>
+                <h3>Project future eGFR using class-specific study slopes</h3>
+                <p className="equation">Future eGFR = current eGFR + (class/sex slope × years)</p>
+                <p className="formula-detail">Slopes (mL/min/1.73m²/year), male/female: 1A −0.23/0.03; 1B −1.33/−1.13; 1C −2.63/−2.43; 1D −3.48/−3.29; 1E −4.78/−4.58. These are cohort-average slopes at reference age 44 and eGFR 75, not individual predictions.</p>
+              </div>
+            </article>
           </div>
         </section>
 
@@ -430,7 +662,9 @@ function App() {
               patterns require separate clinical and radiologic assessment. An
               ellipsoid estimate is an approximation and may differ from traced or
               stereologic volume measurements. Verify inputs and outputs with a
-              qualified clinician before any clinical use.
+              qualified clinician before any clinical use. eGFR projections use
+              historical cohort slopes and should not be used to predict an
+              individual patient’s disease course.
             </p>
             <p className="privacy-disclosure">
               Calculations run locally in this browser. The app does not collect,
@@ -446,6 +680,8 @@ function App() {
             polycystic kidney disease: a simple model for selecting patients for
             clinical trials.</em> Journal of the American Society of Nephrology.
             2015;26(1):160–172. doi: <a href="https://doi.org/10.1681/ASN.2013101138" target="_blank" rel="noreferrer">10.1681/ASN.2013101138</a>.
+            <br /><br />
+            Current eGFR equation: National Kidney Foundation, <a href="https://www.kidney.org/ckd-epi-creatinine-equation-2021" target="_blank" rel="noreferrer">CKD-EPI Creatinine Equation (2021)</a>.
           </p>
         </section>
       </main>

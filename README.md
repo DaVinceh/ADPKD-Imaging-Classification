@@ -26,12 +26,40 @@ Import this repository into Vercel. Vercel detects Vite automatically; use:
 
 ## Calculation method
 
-- Ellipsoid estimate for each kidney: `V = (π / 6) × length × width × depth`, with dimensions in cm and volume in mL.
+- Ellipsoid estimate: average the sagittal and coronal lengths, then calculate `V (mL) = (π / 6) × ((sagittal + coronal) / 2) × width × depth / 1000`. All four dimensions are entered in mm; dividing mm³ by 1000 converts to mL.
 - Total kidney volume: `TKV = left kidney volume + right kidney volume`.
 - Height-adjusted total kidney volume: `HtTKV = TKV / height in meters`.
 - Age-specific cutoffs: `150 × (1 + r)^age`, for annual growth rates `r = 0.015, 0.03, 0.045, 0.06`. Values below the first cutoff are 1A; each interval between successive cutoffs is 1B, 1C, or 1D; values at or above the fourth cutoff are 1E.
+- Prior stereology or other measured TKV can be entered directly and classified with the same HtTKV and age cutoffs.
+- Current eGFR uses the race-free 2021 CKD-EPI creatinine equation: `142 × min(Scr/κ, 1)^α × max(Scr/κ, 1)^−1.2 × 0.9938^Age × 1.012 (if female)`. Scr is IDMS-standardized serum creatinine in mg/dL; female `κ=0.7, α=−0.241`; male `κ=0.9, α=−0.302`.
+- Illustrative future eGFR is calculated as `current eGFR + class/sex annual slope × years`. Published cohort slopes (mL/min/1.73m²/year), male/female: 1A `−0.23/0.03`, 1B `−1.33/−1.13`, 1C `−2.63/−2.43`, 1D `−3.48/−3.29`, 1E `−4.78/−4.58`. These are reference-cohort averages (age 44 and eGFR 75), not individualized predictions.
 
 The calculator follows the published theoretical starting HtTKV of 150 mL/m and annual growth-rate boundaries. Its eligible age range is 15–80 years, matching the study cohort described in the original paper. Use a radiology-measured TKV where available; an ellipsoid result is an estimate.
+
+## Example data
+
+The calculator includes buttons to load sample data. The following synthetic examples can also be entered manually:
+
+### MRI/CT ellipsoid and classification
+
+| Input | Right kidney | Left kidney |
+| --- | ---: | ---: |
+| Sagittal length | 140 mm | 132 mm |
+| Coronal length | 142 mm | 135 mm |
+| Width | 80 mm | 78 mm |
+| Depth | 75 mm | 73 mm |
+
+Age `50 years`; height `1.70 m`; morphology `typical`. Expected rounded results: right volume `443.0 mL`, left volume `398.0 mL`, TKV `841.0 mL`, HtTKV `494.7 mL/m`, class `1B`.
+
+### Prior measured / stereology TKV
+
+TKV `1,000 mL`; height `1.70 m`; age `50 years`; morphology `typical`. Expected HtTKV `588.2 mL/m`, class `1B`.
+
+### Current and illustrative future eGFR
+
+Serum creatinine `1.2 mg/dL`; age `50 years`; sex `male`; class `1C`; projection `5 years`. Expected current eGFR `73.7 mL/min/1.73m²`; illustrative future eGFR `60.5 mL/min/1.73m²`.
+
+The eGFR input intentionally omits race: the legacy race-based field shown in the reference image is replaced with the current race-free 2021 CKD-EPI equation.
 
 ## Clinical and licensing notes
 
@@ -42,3 +70,5 @@ The linked reference calculator has its own end-user license terms, including re
 ## Research reference
 
 Irazabal MV, et al. Imaging classification of autosomal dominant polycystic kidney disease: a simple model for selecting patients for clinical trials. *Journal of the American Society of Nephrology*. 2015;26(1):160–172. doi: [10.1681/ASN.2013101138](https://doi.org/10.1681/ASN.2013101138).
+
+Current eGFR method: National Kidney Foundation, [CKD-EPI Creatinine Equation (2021)](https://www.kidney.org/ckd-epi-creatinine-equation-2021).

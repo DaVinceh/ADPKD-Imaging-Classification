@@ -118,6 +118,9 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
 .kidney-fields .input-wrap input { height: 34px; font-size: calc(10px * var(--text-scale)); }
 .ellipsoid-note { grid-column: 1/-1; margin: -4px 0 0; color: #819092; font-size: calc(9px * var(--text-scale)); }
 .form-actions { display: flex; align-items: center; gap: 18px; padding: 7px 0; }
+.sample-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 11px 0 15px; color: #647779; font-size: calc(9px * var(--text-scale)); }
+.sample-actions button { padding: 7px 10px; border: 1px solid #d5e4e1; border-radius: 4px; background: #f7fbfa; color: #287c72; cursor: pointer; font-size: calc(9px * var(--text-scale)); }
+.sample-actions button:hover { background: #eaf5f2; }
 .primary-button { min-height: 42px; border: 0; border-radius: 5px; padding: 0 17px; background: var(--teal); color: white; font-size: calc(10px * var(--text-scale)); font-weight: 700; cursor: pointer; transition: background .2s, transform .2s; }
 .primary-button:hover { background: #0f6867; transform: translateY(-1px); }
 .primary-button span { margin-left: 13px; font-size: calc(14px * var(--text-scale)); }
@@ -162,6 +165,24 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
 .side-note p { margin: 0; color: #7d8d8f; font-size: calc(8px * var(--text-scale)); line-height: 1.65; }
 .side-note strong { color: #4a6365; font-size: calc(9px * var(--text-scale)); }
 
+.egfr-layout { max-width: 1120px; margin: 0 auto; padding: 0 25px 82px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(270px, .75fr); gap: 42px; align-items: start; scroll-margin-top: 25px; }
+.egfr-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.egfr-fields select { height: 42px; }
+.race-free-note { margin: 12px 0 2px; }
+.egfr-result-card { min-height: 300px; padding: 22px; background: #eaf3f1; border: 1px solid #dce9e6; border-radius: 10px; }
+.egfr-result-card > .section-kicker { color: #42877b; }
+.egfr-empty { padding-top: 47px; }
+.egfr-empty h3, .egfr-result-card h3 { margin: 0 0 9px; color: #355052; font-size: calc(12px * var(--text-scale)); }
+.egfr-empty p, .projection-disclaimer { max-width: 290px; color: #718386; font-size: calc(9px * var(--text-scale)); line-height: 1.7; }
+.egfr-value { display: block; margin: 4px 0 22px; color: #176f68; font-family: 'Segoe UI', sans-serif; font-size: calc(25px * var(--text-scale)); }
+.egfr-value small { color: #718386; font-family: 'Segoe UI', sans-serif; font-size: calc(8px * var(--text-scale)); font-weight: 500; }
+.egfr-projection { display: flex; flex-direction: column; gap: 5px; padding: 12px 0 16px; margin-bottom: 17px; border-top: 1px solid #d2e2de; border-bottom: 1px solid #d2e2de; }
+.egfr-projection span { color: #718386; font-size: calc(9px * var(--text-scale)); }
+.egfr-projection b { color: #42625f; font-size: calc(11px * var(--text-scale)); }
+.egfr-projection small { color: #7b8b8d; font-size: calc(8px * var(--text-scale)); font-weight: 400; }
+.future-value { margin-bottom: 5px; }
+.projection-disclaimer { margin: 9px 0 0; font-size: calc(8px * var(--text-scale)); }
+
 .method-section { display: grid; grid-template-columns: .75fr 1.25fr; gap: 100px; padding: 82px max(calc((100vw - 1065px)/2), 8%); color: #eef6f4; background: #123b3e; scroll-margin-top: 20px; }
 .method-intro { max-width: 300px; }
 .method-intro .section-kicker { color: #83c6b7; }
@@ -178,6 +199,7 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
 .example-tag { color: #82c1b2; font-size: calc(7px * var(--text-scale)); font-weight: 700; letter-spacing: .16em; }
 .formula-example p { margin: 8px 0 0; color: #bed0ca; font-size: calc(9px * var(--text-scale)); line-height: 1.7; }
 .formula-example strong { color: #e0eee8; }
+.egfr-equation { margin-top: 17px; }
 
 .safety-section { max-width: 1065px; margin: 0 auto; padding: 55px 0; display: grid; grid-template-columns: 34px 1fr; gap: 18px; scroll-margin-top: 20px; }
 .safety-icon { width: 29px; height: 29px; display: grid; place-items: center; border: 1px solid #77aaa1; border-radius: 50%; color: #42877b; font-family: Georgia, serif; font-size: calc(15px * var(--text-scale)); font-style: italic; }
@@ -203,6 +225,7 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
   .hero { padding-left: 7%; }
   .hero-art { right: 5%; transform: translateY(-50%) scale(.86); transform-origin: center right; }
   .calculator-layout { max-width: 760px; gap: 26px; }
+  .egfr-layout { max-width: 760px; gap: 26px; }
   .method-section { gap: 55px; padding-left: 7%; padding-right: 7%; }
   .safety-section { margin: 0 7%; }
   .source-section { padding-left: 7%; padding-right: 7%; }
@@ -231,6 +254,11 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
   .trust-row strong { font-size: calc(9px * var(--text-scale)); }.trust-row small { font-size: calc(8px * var(--text-scale)); }
   .calculator-layout { display: flex; flex-direction: column; padding: 51px 18px 58px; gap: 28px; }
   .form-column, .result-column { width: 100%; }
+  .egfr-layout { display: flex; flex-direction: column; padding: 0 18px 58px; gap: 22px; }
+  .egfr-form-column, .egfr-result-card { width: 100%; }
+  .egfr-fields { grid-template-columns: 1fr; }
+  .kidney-grid { grid-template-columns: 1fr; }
+  .ellipsoid-note { grid-column: 1; }
   .section-heading h2 { font-size: calc(21px * var(--text-scale)); }
   .card { padding: 19px 16px; }
   .method-options { grid-template-columns: 1fr; }
@@ -241,6 +269,10 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
   .result-card { position: static; min-height: 350px; }
   .empty-result { padding-top: 30px; }
   .method-section { display: block; padding: 55px 24px; }
+  .formula-item { grid-template-columns: 25px minmax(0, 1fr); gap: 8px; }
+  .equation { max-width: 100%; overflow-wrap: anywhere; }
+  .formula-example { margin-left: 0; }
+  .source-section p + p { margin-top: 12px; }
   .method-intro { max-width: 100%; margin-bottom: 35px; }
   .method-intro h2 { font-size: calc(31px * var(--text-scale)); }
   .formula-example { margin-left: 0; }
