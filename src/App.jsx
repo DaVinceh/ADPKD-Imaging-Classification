@@ -315,7 +315,7 @@ function App() {
               <span className="step-count">STEP <b>01</b> / 02</span>
             </div>
 
-            <form onSubmit={handleSubmit}>
+            <form noValidate onSubmit={handleSubmit}>
               <div className="card">
                 <div className="card-heading">
                   <span className="card-icon"><Icon name="plus" /></span>
@@ -496,7 +496,7 @@ function App() {
               </div>
               <span className="step-count">OPTIONAL</span>
             </div>
-            <form className="card egfr-form" onSubmit={handleEgfrSubmit}>
+            <form noValidate className="card egfr-form" onSubmit={handleEgfrSubmit}>
               <div className="card-heading">
                 <span className="card-icon"><Icon name="plus" /></span>
                 <div>
