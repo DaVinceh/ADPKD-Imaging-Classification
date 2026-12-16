@@ -254,10 +254,10 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="KPJHU home">
+        <a className="brand" href="#top" aria-label="KPJU home">
           <span className="brand-mark"><Icon name="kidney" /></span>
           <span className="brand-text">
-            <strong>KPJHU</strong>
+            <strong>KPJU</strong>
             <span>Kidney Health</span>
           </span>
         </a>
@@ -689,7 +689,7 @@ function App() {
       <footer className="footer">
         <a className="brand footer-brand" href="#top">
           <span className="brand-mark"><Icon name="kidney" /></span>
-          <span className="brand-text"><strong>KPJHU</strong><span>Kidney Health</span></span>
+          <span className="brand-text"><strong>KPJU</strong><span>Kidney Health</span></span>
         </a>
         <span>Independent educational tool · Not affiliated with the source research institution</span>
         <a href="#top">Back to top ↑</a>

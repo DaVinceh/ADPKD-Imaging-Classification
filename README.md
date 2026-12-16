@@ -1,4 +1,4 @@
-# KPJHU ADPKD Imaging Classification
+# KPJU ADPKD Imaging Classification
 
 An independent React/Vite educational calculator for estimating height-adjusted total kidney volume (HtTKV) and the 1A–1E imaging subclasses described in published ADPKD research.
 
