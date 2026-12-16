@@ -117,6 +117,12 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
 .kidney-fields .input-wrap { min-height: 36px; }
 .kidney-fields .input-wrap input { height: 34px; font-size: calc(10px * var(--text-scale)); }
 .ellipsoid-note { grid-column: 1/-1; margin: -4px 0 0; color: #819092; font-size: calc(9px * var(--text-scale)); }
+.live-volume-preview { margin-top: 16px; padding: 14px; border: 1px solid #d5e8e3; border-radius: 6px; background: #f3f9f7; }
+.live-volume-preview p { margin: 0; color: #718386; font-size: calc(9px * var(--text-scale)); line-height: 1.6; }
+.live-volume-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.live-volume-grid span { display: flex; flex-direction: column; gap: 4px; color: #718386; font-size: calc(8px * var(--text-scale)); }
+.live-volume-grid strong { color: #176f68; font-size: calc(12px * var(--text-scale)); }
+.live-volume-preview .live-volume-grid + p { margin-top: 12px; }
 .form-actions { display: flex; align-items: center; gap: 18px; padding: 7px 0; }
 .sample-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 11px 0 15px; color: #647779; font-size: calc(9px * var(--text-scale)); }
 .sample-actions button { padding: 7px 10px; border: 1px solid #d5e4e1; border-radius: 4px; background: #f7fbfa; color: #287c72; cursor: pointer; font-size: calc(9px * var(--text-scale)); }
@@ -266,6 +272,7 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
   .kidney-grid { gap: 8px; }
   .kidney-fields { padding: 9px 7px; }
   .kidney-fields .field-label { font-size: calc(8px * var(--text-scale)); }
+  .live-volume-grid { grid-template-columns: 1fr; }
   .result-card { position: static; min-height: 350px; }
   .empty-result { padding-top: 30px; }
   .method-section { display: block; padding: 55px 24px; }

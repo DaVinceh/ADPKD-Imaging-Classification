@@ -29,6 +29,7 @@ Import this repository into Vercel. Vercel detects Vite automatically; use:
 - Ellipsoid estimate: average the sagittal and coronal lengths, then calculate `V (mL) = (π / 6) × ((sagittal + coronal) / 2) × width × depth / 1000`. All four dimensions are entered in mm; dividing mm³ by 1000 converts to mL.
 - Total kidney volume: `TKV = left kidney volume + right kidney volume`.
 - Height-adjusted total kidney volume: `HtTKV = TKV / height in meters`.
+- The MRI/CT ellipsoid method is the default and updates TKV as soon as all eight kidney dimensions are valid. Age and height alone cannot determine TKV; imaging dimensions or a separately measured TKV are required.
 - Age-specific cutoffs: `150 × (1 + r)^age`, for annual growth rates `r = 0.015, 0.03, 0.045, 0.06`. Values below the first cutoff are 1A; each interval between successive cutoffs is 1B, 1C, or 1D; values at or above the fourth cutoff are 1E.
 - Prior stereology or other measured TKV can be entered directly and classified with the same HtTKV and age cutoffs.
 - Current eGFR uses the race-free 2021 CKD-EPI creatinine equation: `142 × min(Scr/κ, 1)^α × max(Scr/κ, 1)^−1.2 × 0.9938^Age × 1.012 (if female)`. Scr is IDMS-standardized serum creatinine in mg/dL; female `κ=0.7, α=−0.241`; male `κ=0.9, α=−0.302`.

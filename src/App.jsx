@@ -10,7 +10,7 @@ const initialInputs = {
   age: '',
   heightM: '',
   morphology: '',
-  source: 'measured',
+  source: 'ellipsoid',
   measuredTkv: '',
   left: {
     sagittalLengthMm: '',
@@ -55,6 +55,67 @@ const slopeFormat = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+
+function getLiveVolumeBreakdown(inputs) {
+  if (inputs.source === 'measured') {
+    if (inputs.measuredTkv === '') return null;
+    const measuredTkv = Number(inputs.measuredTkv);
+    if (!Number.isFinite(measuredTkv) || measuredTkv <= 0 || measuredTkv > 50000) {
+      return null;
+    }
+    return calculateKidneyVolumeBreakdown({ source: 'measured', measuredTkv });
+  }
+
+  const kidneyValues = [inputs.left, inputs.right];
+  if (
+    kidneyValues.some((kidney) =>
+      Object.values(kidney).some((value) => {
+        const measurement = Number(value);
+        return value === '' || !Number.isFinite(measurement) || measurement < 1 || measurement > 400;
+      }),
+    )
+  ) {
+    return null;
+  }
+
+  const toNumbers = (kidney) =>
+    Object.fromEntries(Object.entries(kidney).map(([key, value]) => [key, Number(value)]));
+
+  return calculateKidneyVolumeBreakdown({
+    source: 'ellipsoid',
+    left: toNumbers(inputs.left),
+    right: toNumbers(inputs.right),
+  });
+}
+
+function getLiveClassification(inputs, volumes) {
+  const age = Number(inputs.age);
+  const heightM = Number(inputs.heightM);
+  if (
+    !volumes ||
+    volumes.totalKidneyVolumeMl > 50000 ||
+    inputs.morphology !== 'typical' ||
+    inputs.age === '' ||
+    inputs.heightM === '' ||
+    !Number.isFinite(age) ||
+    !Number.isFinite(heightM) ||
+    age < 15 ||
+    age > 80 ||
+    heightM < 1 ||
+    heightM > 2.5
+  ) {
+    return null;
+  }
+
+  return {
+    ...classifyAdpkd({
+      age,
+      heightM,
+      totalKidneyVolumeMl: volumes.totalKidneyVolumeMl,
+    }),
+    ...volumes,
+  };
+}
 
 function NumberField({ label, value, onChange, unit, min, max, step = 'any' }) {
   return (
@@ -124,6 +185,13 @@ function App() {
   const [egfrInputs, setEgfrInputs] = useState(initialEgfrInputs);
   const [egfrResult, setEgfrResult] = useState(null);
   const [egfrError, setEgfrError] = useState('');
+  const liveVolumes = getLiveVolumeBreakdown(inputs);
+  const liveClassification = getLiveClassification(inputs, liveVolumes);
+  const displayedResult = result || liveClassification;
+  const liveHtTkv =
+    liveVolumes && Number(inputs.heightM) >= 1 && Number(inputs.heightM) <= 2.5
+      ? liveVolumes.totalKidneyVolumeMl / Number(inputs.heightM)
+      : null;
 
   function updateField(key, value) {
     setResult(null);
@@ -195,16 +263,14 @@ function App() {
     }
 
     try {
-      const volumes = calculateKidneyVolumeBreakdown({
-        source: inputs.source,
-        measuredTkv: Number(inputs.measuredTkv),
-        left: Object.fromEntries(
-          Object.entries(inputs.left).map(([key, value]) => [key, Number(value)]),
-        ),
-        right: Object.fromEntries(
-          Object.entries(inputs.right).map(([key, value]) => [key, Number(value)]),
-        ),
-      });
+      const volumes = getLiveVolumeBreakdown(inputs);
+      if (!volumes) {
+        throw new RangeError(
+          inputs.source === 'ellipsoid'
+            ? 'Enter all four MRI/CT dimensions (1–400 mm) for both kidneys. Age and height alone cannot calculate TKV.'
+            : 'Enter a measured total kidney volume between 0 and 50,000 mL.',
+        );
+      }
 
       setResult({
         ...classifyAdpkd({
@@ -319,7 +385,7 @@ function App() {
               <div className="card">
                 <div className="card-heading">
                   <span className="card-icon"><Icon name="plus" /></span>
-                  <div><h3>Patient measurements</h3><p>Use values from the same imaging assessment.</p></div>
+                  <div><h3>Patient measurements</h3><p>Use values from the same imaging assessment. Age and height alone cannot determine TKV.</p></div>
                 </div>
                 <div className="field-grid two-up">
                   <NumberField
@@ -366,17 +432,6 @@ function App() {
                   <div><h3>Total kidney volume</h3><p>Calculate from MRI/CT dimensions or enter a prior measured TKV.</p></div>
                 </div>
                 <div className="method-options">
-                  <label className={`method-option ${inputs.source === 'measured' ? 'selected' : ''}`}>
-                    <input
-                      type="radio"
-                      name="volume-method"
-                      value="measured"
-                      checked={inputs.source === 'measured'}
-                      onChange={() => updateField('source', 'measured')}
-                    />
-                    <span><strong>Prior measured / stereology</strong><small>Enter previously measured total volume</small></span>
-                    <span className="radio-dot" />
-                  </label>
                   <label className={`method-option ${inputs.source === 'ellipsoid' ? 'selected' : ''}`}>
                     <input
                       type="radio"
@@ -386,6 +441,17 @@ function App() {
                       onChange={() => updateField('source', 'ellipsoid')}
                     />
                     <span><strong>MRI / CT ellipsoid</strong><small>Use four image measurements per kidney</small></span>
+                    <span className="radio-dot" />
+                  </label>
+                  <label className={`method-option ${inputs.source === 'measured' ? 'selected' : ''}`}>
+                    <input
+                      type="radio"
+                      name="volume-method"
+                      value="measured"
+                      checked={inputs.source === 'measured'}
+                      onChange={() => updateField('source', 'measured')}
+                    />
+                    <span><strong>Prior measured / stereology</strong><small>Enter previously measured total volume</small></span>
                     <span className="radio-dot" />
                   </label>
                 </div>
@@ -409,8 +475,30 @@ function App() {
                     <KidneyDimensions side="Right" values={inputs.right} onChange={updateKidney} />
                     <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
                     <p className="ellipsoid-note">
-                      Length is the mean of sagittal and coronal measurements. Each volume is calculated in mm³, converted to mL, then added.
+                      Enter all image dimensions and TKV calculates automatically. Length is the mean of sagittal and coronal measurements; volumes are converted from mm³ to mL, then added.
                     </p>
+                  </div>
+                )}
+                {inputs.source === 'ellipsoid' && (
+                  <div className="live-volume-preview" aria-live="polite">
+                    {liveVolumes ? (
+                      <>
+                        <div className="live-volume-grid">
+                          <span>Right kidney <strong>{numberFormat.format(liveVolumes.rightKidneyVolumeMl)} mL</strong></span>
+                          <span>Left kidney <strong>{numberFormat.format(liveVolumes.leftKidneyVolumeMl)} mL</strong></span>
+                          <span>Total kidney volume <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
+                          {liveHtTkv !== null && (
+                            <span>Height-adjusted TKV <strong>{numberFormat.format(liveHtTkv)} mL/m</strong></span>
+                          )}
+                          {liveClassification && (
+                            <span>ADPKD class <strong>{liveClassification.className}</strong></span>
+                          )}
+                        </div>
+                        <p>Updated automatically from the measurements above.</p>
+                      </>
+                    ) : (
+                      <p>Enter age, height, and all four MRI/CT dimensions for both kidneys. TKV will calculate automatically.</p>
+                    )}
                   </div>
                 )}
               </div>
@@ -434,32 +522,32 @@ function App() {
           </div>
 
           <aside className="result-column" aria-live="polite">
-            <div className={`result-card ${result ? 'has-result' : ''}`}>
+            <div className={`result-card ${displayedResult ? 'has-result' : ''}`}>
               <div className="result-topline"><span>YOUR RESULT</span><span className="result-symbol">↗</span></div>
-              {result ? (
+              {displayedResult ? (
                 <>
-                  <div className={`class-circle class-${result.className.toLowerCase()}`}>
-                    <span>CLASS</span><strong>{result.className}</strong>
+                  <div className={`class-circle class-${displayedResult.className.toLowerCase()}`}>
+                    <span>CLASS</span><strong>{displayedResult.className}</strong>
                   </div>
-                  <h2>{classDescriptions[result.className]}</h2>
+                  <h2>{classDescriptions[displayedResult.className]}</h2>
                   <p className="result-context">
-                    Estimated height-adjusted TKV falls in the {result.className} range
-                    for age {result.age}.
+                    Estimated height-adjusted TKV falls in the {displayedResult.className} range
+                    for age {displayedResult.age}.
                   </p>
                   <div className="result-stats">
-                    <div><span>Height-adjusted TKV</span><strong>{numberFormat.format(result.htTkv)} <small>mL/m</small></strong></div>
-                    <div><span>Total kidney volume</span><strong>{numberFormat.format(result.totalKidneyVolumeMl)} <small>mL</small></strong></div>
-                    {result.rightKidneyVolumeMl !== null && (
+                    <div><span>Height-adjusted TKV</span><strong>{numberFormat.format(displayedResult.htTkv)} <small>mL/m</small></strong></div>
+                    <div><span>Total kidney volume</span><strong>{numberFormat.format(displayedResult.totalKidneyVolumeMl)} <small>mL</small></strong></div>
+                    {displayedResult.rightKidneyVolumeMl !== null && (
                       <>
-                        <div><span>Right kidney volume</span><strong>{numberFormat.format(result.rightKidneyVolumeMl)} <small>mL</small></strong></div>
-                        <div><span>Left kidney volume</span><strong>{numberFormat.format(result.leftKidneyVolumeMl)} <small>mL</small></strong></div>
+                        <div><span>Right kidney volume</span><strong>{numberFormat.format(displayedResult.rightKidneyVolumeMl)} <small>mL</small></strong></div>
+                        <div><span>Left kidney volume</span><strong>{numberFormat.format(displayedResult.leftKidneyVolumeMl)} <small>mL</small></strong></div>
                       </>
                     )}
                   </div>
-                  <div className="class-scale" aria-label={`Classification 1A to 1E; result is ${result.className}`}>
+                  <div className="class-scale" aria-label={`Classification 1A to 1E; result is ${displayedResult.className}`}>
                     {Array.from({ length: numberOfClasses }, (_, index) => {
                       const className = `1${String.fromCharCode(65 + index)}`;
-                      return <span key={className} className={className === result.className ? 'active' : ''}>{className}</span>;
+                      return <span key={className} className={className === displayedResult.className ? 'active' : ''}>{className}</span>;
                     })}
                   </div>
                   <div className="result-caveat">
