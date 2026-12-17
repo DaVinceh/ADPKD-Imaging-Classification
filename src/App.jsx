@@ -11,7 +11,6 @@ const initialInputs = {
   heightM: '',
   morphology: '',
   source: 'ellipsoid',
-  measuredTkv: '',
   left: {
     sagittalLengthMm: '',
     coronalLengthMm: '',
@@ -57,15 +56,6 @@ const slopeFormat = new Intl.NumberFormat('en-US', {
 });
 
 function getLiveVolumeBreakdown(inputs) {
-  if (inputs.source === 'measured') {
-    if (inputs.measuredTkv === '') return null;
-    const measuredTkv = Number(inputs.measuredTkv);
-    if (!Number.isFinite(measuredTkv) || measuredTkv <= 0 || measuredTkv > 50000) {
-      return null;
-    }
-    return calculateKidneyVolumeBreakdown({ source: 'measured', measuredTkv });
-  }
-
   const kidneyValues = [inputs.left, inputs.right];
   if (
     kidneyValues.some((kidney) =>
@@ -220,7 +210,6 @@ function App() {
       heightM: '1.7',
       morphology: 'typical',
       source,
-      measuredTkv: source === 'measured' ? '1000' : '',
       left: {
         sagittalLengthMm: '132',
         coronalLengthMm: '135',
@@ -265,11 +254,7 @@ function App() {
     try {
       const volumes = getLiveVolumeBreakdown(inputs);
       if (!volumes) {
-        throw new RangeError(
-          inputs.source === 'ellipsoid'
-            ? 'Enter all four MRI/CT dimensions (1–400 mm) for both kidneys. Age and height alone cannot calculate TKV.'
-            : 'Enter a measured total kidney volume between 0 and 50,000 mL.',
-        );
+        throw new RangeError('Enter all four MRI/CT dimensions (1–400 mm) for both kidneys.');
       }
 
       setResult({
@@ -385,7 +370,7 @@ function App() {
               <div className="card">
                 <div className="card-heading">
                   <span className="card-icon"><Icon name="plus" /></span>
-                  <div><h3>Patient measurements</h3><p>Use values from the same imaging assessment. Age and height alone cannot determine TKV.</p></div>
+                  <div><h3>Patient measurements</h3><p>Use values from the same imaging assessment. Enter MRI/CT dimensions below to calculate TKV.</p></div>
                 </div>
                 <div className="field-grid two-up">
                   <NumberField
@@ -429,7 +414,7 @@ function App() {
               <div className="card">
                 <div className="card-heading">
                   <span className="card-icon"><Icon name="plus" /></span>
-                  <div><h3>Total kidney volume</h3><p>Calculate from MRI/CT dimensions or enter a prior measured TKV.</p></div>
+                  <div><h3>Total kidney volume</h3><p>Enter MRI/CT dimensions manually; TKV calculates automatically.</p></div>
                 </div>
                 <div className="method-options">
                   <label className={`method-option ${inputs.source === 'ellipsoid' ? 'selected' : ''}`}>
@@ -451,62 +436,50 @@ function App() {
                       checked={inputs.source === 'measured'}
                       onChange={() => updateField('source', 'measured')}
                     />
-                    <span><strong>Prior measured / stereology</strong><small>Enter previously measured total volume</small></span>
+                    <span><strong>Prior measured / stereology</strong><small>Calculate TKV automatically from the MRI/CT dimensions below</small></span>
                     <span className="radio-dot" />
                   </label>
                 </div>
 
-                {inputs.source === 'measured' ? (
-                  <div className="measured-input">
-                    <NumberField
-                      label="Total kidney volume (TKV)"
-                      unit="mL"
-                      min="0.1"
-                      max="50000"
-                      value={inputs.measuredTkv}
-                      onChange={(event) => updateField('measuredTkv', event.target.value)}
-                    />
-                    <p className="field-hint">
-                      Enter the combined TKV in mL, for example a prior stereology measurement.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="kidney-grid">
-                    <KidneyDimensions side="Right" values={inputs.right} onChange={updateKidney} />
-                    <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
-                    <p className="ellipsoid-note">
-                      Enter all image dimensions and TKV calculates automatically. Length is the mean of sagittal and coronal measurements; volumes are converted from mm³ to mL, then added.
-                    </p>
-                  </div>
-                )}
-                {inputs.source === 'ellipsoid' && (
-                  <div className="live-volume-preview" aria-live="polite">
-                    {liveVolumes ? (
-                      <>
-                        <div className="live-volume-grid">
-                          <span>Right kidney <strong>{numberFormat.format(liveVolumes.rightKidneyVolumeMl)} mL</strong></span>
-                          <span>Left kidney <strong>{numberFormat.format(liveVolumes.leftKidneyVolumeMl)} mL</strong></span>
-                          <span>Total kidney volume <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
-                          {liveHtTkv !== null && (
-                            <span>Height-adjusted TKV <strong>{numberFormat.format(liveHtTkv)} mL/m</strong></span>
-                          )}
-                          {liveClassification && (
-                            <span>ADPKD class <strong>{liveClassification.className}</strong></span>
-                          )}
-                        </div>
-                        <p>Updated automatically from the measurements above.</p>
-                      </>
-                    ) : (
-                      <p>Enter age, height, and all four MRI/CT dimensions for both kidneys. TKV will calculate automatically.</p>
-                    )}
-                  </div>
-                )}
+                <div className="kidney-grid">
+                  <KidneyDimensions side="Right" values={inputs.right} onChange={updateKidney} />
+                  <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
+                  <p className="ellipsoid-note">
+                    Enter all image dimensions manually. TKV updates automatically; length is the mean of sagittal and coronal measurements, and volumes are converted from mm³ to mL before adding.
+                  </p>
+                </div>
+                <div className="live-volume-preview" aria-live="polite">
+                  {liveVolumes ? (
+                    <>
+                      <div className="live-volume-grid">
+                        {inputs.source === 'ellipsoid' ? (
+                          <>
+                            <span>Right kidney <strong>{numberFormat.format(liveVolumes.rightKidneyVolumeMl)} mL</strong></span>
+                            <span>Left kidney <strong>{numberFormat.format(liveVolumes.leftKidneyVolumeMl)} mL</strong></span>
+                            <span>Total kidney volume <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
+                          </>
+                        ) : (
+                          <span>Prior measured / stereology TKV <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
+                        )}
+                        {liveHtTkv !== null && (
+                          <span>Height-adjusted TKV <strong>{numberFormat.format(liveHtTkv)} mL/m</strong></span>
+                        )}
+                        {liveClassification && (
+                          <span>ADPKD class <strong>{liveClassification.className}</strong></span>
+                        )}
+                      </div>
+                      <p>Updated automatically from the measurements above.</p>
+                    </>
+                  ) : (
+                    <p>Enter all four MRI/CT dimensions for both kidneys to calculate TKV automatically.</p>
+                  )}
+                </div>
               </div>
 
               <div className="sample-actions">
                 <span>Try sample data:</span>
                 <button type="button" onClick={() => loadClassificationExample('ellipsoid')}>MRI / CT dimensions</button>
-                <button type="button" onClick={() => loadClassificationExample('measured')}>Prior measured TKV</button>
+                <button type="button" onClick={() => loadClassificationExample('measured')}>Prior measured / stereology</button>
               </div>
 
               {error && <div className="error-message" role="alert">{error}</div>}
@@ -704,7 +677,7 @@ function App() {
               <div>
                 <h3>Adjust total volume for height</h3>
                 <p className="equation">HtTKV = TKV ÷ height (m)</p>
-                <p className="formula-detail">Use height in meters. For a previously measured TKV (including stereology), enter that TKV directly and skip the ellipsoid dimensions.</p>
+                <p className="formula-detail">Use height in meters. In the prior measured / stereology option, enter the MRI/CT dimensions below and TKV calculates automatically; height is used to calculate HtTKV.</p>
               </div>
             </article>
             <article className="formula-item">

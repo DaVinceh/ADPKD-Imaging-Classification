@@ -109,7 +109,6 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
 .method-option small { color: #879597; font-size: calc(8px * var(--text-scale)); line-height: 1.5; margin-top: 5px; }
 .radio-dot { position: absolute; top: 13px; right: 12px; width: 11px; height: 11px; border: 1px solid #bbc9c8; border-radius: 50%; }
 .method-option.selected .radio-dot { border: 3px solid var(--teal); }
-.measured-input { margin-top: 16px; }
 .kidney-grid { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .kidney-fields { border: 1px solid #e5ebeb; padding: 12px; border-radius: 6px; min-width: 0; }
 .kidney-fields legend { color: #526669; padding: 0 5px; font-size: calc(9px * var(--text-scale)); font-weight: 700; }

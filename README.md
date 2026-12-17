@@ -29,9 +29,8 @@ Import this repository into Vercel. Vercel detects Vite automatically; use:
 - Ellipsoid estimate: average the sagittal and coronal lengths, then calculate `V (mL) = (π / 6) × ((sagittal + coronal) / 2) × width × depth / 1000`. All four dimensions are entered in mm; dividing mm³ by 1000 converts to mL.
 - Total kidney volume: `TKV = left kidney volume + right kidney volume`.
 - Height-adjusted total kidney volume: `HtTKV = TKV / height in meters`.
-- The MRI/CT ellipsoid method is the default and updates TKV as soon as all eight kidney dimensions are valid. Age and height alone cannot determine TKV; imaging dimensions or a separately measured TKV are required.
+- Both the MRI/CT ellipsoid and prior measured / stereology options use the manually entered MRI/CT dimensions to update TKV as soon as all eight kidney dimensions are valid. The prior measured / stereology option no longer requires a separate TKV entry. Age and height are used for HtTKV and classification, not to derive TKV.
 - Age-specific cutoffs: `150 × (1 + r)^age`, for annual growth rates `r = 0.015, 0.03, 0.045, 0.06`. Values below the first cutoff are 1A; each interval between successive cutoffs is 1B, 1C, or 1D; values at or above the fourth cutoff are 1E.
-- Prior stereology or other measured TKV can be entered directly and classified with the same HtTKV and age cutoffs.
 - Current eGFR uses the race-free 2021 CKD-EPI creatinine equation: `142 × min(Scr/κ, 1)^α × max(Scr/κ, 1)^−1.2 × 0.9938^Age × 1.012 (if female)`. Scr is IDMS-standardized serum creatinine in mg/dL; female `κ=0.7, α=−0.241`; male `κ=0.9, α=−0.302`.
 - Illustrative future eGFR is calculated as `current eGFR + class/sex annual slope × years`. Published cohort slopes (mL/min/1.73m²/year), male/female: 1A `−0.23/0.03`, 1B `−1.33/−1.13`, 1C `−2.63/−2.43`, 1D `−3.48/−3.29`, 1E `−4.78/−4.58`. These are reference-cohort averages (age 44 and eGFR 75), not individualized predictions.
 
@@ -52,9 +51,9 @@ The calculator includes buttons to load sample data. The following synthetic exa
 
 Age `50 years`; height `1.70 m`; morphology `typical`. Expected rounded results: right volume `443.0 mL`, left volume `398.0 mL`, TKV `841.0 mL`, HtTKV `494.7 mL/m`, class `1B`.
 
-### Prior measured / stereology TKV
+### Prior measured / stereology option
 
-TKV `1,000 mL`; height `1.70 m`; age `50 years`; morphology `typical`. Expected HtTKV `588.2 mL/m`, class `1B`.
+Use the same MRI/CT dimensions as above and select “Prior measured / stereology.” TKV calculates automatically as `841.0 mL`; height `1.70 m`; age `50 years`; morphology `typical`. Expected HtTKV `494.7 mL/m`, class `1B`.
 
 ### Current and illustrative future eGFR
 
