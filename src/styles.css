@@ -91,6 +91,7 @@ a { color: inherit; }
 .card-heading p { margin: 4px 0 0; color: #899799; font-size: calc(9px * var(--text-scale)); }
 .field-grid { display: grid; gap: 15px; }
 .two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three-up { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .field { display: block; min-width: 0; }
 .field-label, .select-label { display: block; color: #526669; font-size: calc(9px * var(--text-scale)); font-weight: 600; margin-bottom: 7px; }
 .input-wrap { min-height: 42px; display: flex; align-items: center; border: 1px solid #dde6e5; border-radius: 5px; background: #fff; transition: border-color .2s; }
@@ -173,7 +174,7 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
 .egfr-layout { max-width: 1120px; margin: 0 auto; padding: 0 25px 82px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(270px, .75fr); gap: 42px; align-items: start; scroll-margin-top: 25px; }
 .egfr-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .egfr-fields select { height: 42px; }
-.race-free-note { margin: 12px 0 2px; }
+.egfr-auto-values { margin: 0 0 12px; }
 .egfr-result-card { min-height: 300px; padding: 22px; background: #eaf3f1; border: 1px solid #dce9e6; border-radius: 10px; }
 .egfr-result-card > .section-kicker { color: #42877b; }
 .egfr-empty { padding-top: 47px; }
@@ -262,6 +263,7 @@ select { width: 100%; height: 42px; padding: 0 11px; color: #526669; font-size: 
   .egfr-layout { display: flex; flex-direction: column; padding: 0 18px 58px; gap: 22px; }
   .egfr-form-column, .egfr-result-card { width: 100%; }
   .egfr-fields { grid-template-columns: 1fr; }
+  .three-up { grid-template-columns: 1fr; }
   .kidney-grid { grid-template-columns: 1fr; }
   .ellipsoid-note { grid-column: 1; }
   .section-heading h2 { font-size: calc(21px * var(--text-scale)); }

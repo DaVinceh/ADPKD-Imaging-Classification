@@ -4,6 +4,7 @@ import {
   calculateEgfr2021,
   calculateAgeBoundaries,
   calculateEllipsoidVolumeMm,
+  calculateKidneyVolumeBreakdown,
   calculateTotalKidneyVolume,
   classifyAdpkd,
   projectEgfrByClassification,
@@ -41,6 +42,23 @@ test('invalid dimensions and total volumes are rejected', () => {
       }),
     RangeError,
   );
+});
+
+test('stereology TKV can be classified without ellipsoid dimensions', () => {
+  const volumes = calculateKidneyVolumeBreakdown({
+    source: 'measured',
+    measuredTkv: 1000,
+  });
+  const result = classifyAdpkd({
+    age: 50,
+    heightM: 1.7,
+    totalKidneyVolumeMl: volumes.totalKidneyVolumeMl,
+  });
+
+  assert.equal(volumes.totalKidneyVolumeMl, 1000);
+  assert.equal(volumes.rightKidneyVolumeMl, null);
+  assert.equal(volumes.leftKidneyVolumeMl, null);
+  assert.equal(result.className, '1B');
 });
 
 test('age-adjusted limits use the published annual growth cutoffs', () => {
@@ -83,7 +101,7 @@ test('invalid ages and heights are rejected', () => {
   );
 });
 
-test('2021 CKD-EPI estimates eGFR without a race input', () => {
+test('2021 CKD-EPI calculates eGFR from creatinine, age, and sex', () => {
   const egfr = calculateEgfr2021({
     serumCreatinineMgDl: 1.2,
     age: 50,

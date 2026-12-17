@@ -11,6 +11,8 @@ const initialInputs = {
   heightM: '',
   morphology: '',
   source: 'ellipsoid',
+  priorVolumeSource: 'calculator',
+  measuredTkv: '',
   left: {
     sagittalLengthMm: '',
     coronalLengthMm: '',
@@ -27,9 +29,7 @@ const initialInputs = {
 
 const initialEgfrInputs = {
   creatinine: '',
-  age: '',
   sex: '',
-  className: '',
   years: '',
 };
 
@@ -39,11 +39,6 @@ const classDescriptions = {
   '1C': 'Intermediate estimated kidney growth range',
   '1D': 'Higher estimated kidney growth range',
   '1E': 'Highest estimated kidney growth range',
-};
-
-const egfrSlopes = {
-  male: { '1A': -0.23, '1B': -1.33, '1C': -2.63, '1D': -3.48, '1E': -4.78 },
-  female: { '1A': 0.03, '1B': -1.13, '1C': -2.43, '1D': -3.29, '1E': -4.58 },
 };
 
 const numberFormat = new Intl.NumberFormat('en-US', {
@@ -78,10 +73,28 @@ function getLiveVolumeBreakdown(inputs) {
   });
 }
 
+function getClassificationVolumeBreakdown(inputs, calculatedVolumes) {
+  if (inputs.source !== 'measured') return null;
+  if (inputs.priorVolumeSource === 'stereology') {
+    const measuredTkv = Number(inputs.measuredTkv);
+    if (
+      inputs.measuredTkv === '' ||
+      !Number.isFinite(measuredTkv) ||
+      measuredTkv <= 0 ||
+      measuredTkv > 50000
+    ) {
+      return null;
+    }
+    return calculateKidneyVolumeBreakdown({ source: 'measured', measuredTkv });
+  }
+  return calculatedVolumes;
+}
+
 function getLiveClassification(inputs, volumes) {
   const age = Number(inputs.age);
   const heightM = Number(inputs.heightM);
   if (
+    inputs.source !== 'measured' ||
     !volumes ||
     volumes.totalKidneyVolumeMl > 50000 ||
     inputs.morphology !== 'typical' ||
@@ -105,6 +118,39 @@ function getLiveClassification(inputs, volumes) {
     }),
     ...volumes,
   };
+}
+
+function getClassificationStatus(inputs, volumes, calculatedVolumes) {
+  if (inputs.source !== 'measured') return null;
+  if (inputs.priorVolumeSource === 'stereology' && !volumes) {
+    return 'Enter a stereology kidney volume between 0.1 and 50,000 mL.';
+  }
+  if (!volumes && !calculatedVolumes) {
+    return 'Enter kidney dimensions in the MRI / CT menu first.';
+  }
+  if (!volumes) return 'Enter a valid kidney volume to see the classification.';
+  if (volumes.totalKidneyVolumeMl > 50000) {
+    return 'Total kidney volume must be 50,000 mL or less. Check the dimensions.';
+  }
+  if (inputs.age === '' || inputs.heightM === '') {
+    return 'Enter age and height to see the classification.';
+  }
+
+  const age = Number(inputs.age);
+  const heightM = Number(inputs.heightM);
+  if (!Number.isFinite(age) || age < 15 || age > 80) {
+    return 'Age must be between 15 and 80 years.';
+  }
+  if (!Number.isFinite(heightM) || heightM < 1 || heightM > 2.5) {
+    return 'Height must be between 1 and 2.5 m.';
+  }
+  if (inputs.morphology === '') {
+    return 'Select the imaging morphology to see the classification.';
+  }
+  if (inputs.morphology !== 'typical') {
+    return 'This classification is intended only for typical, bilateral diffuse ADPKD morphology.';
+  }
+  return null;
 }
 
 function NumberField({ label, value, onChange, unit, min, max, step = 'any' }) {
@@ -170,28 +216,28 @@ function Icon({ name }) {
 
 function App() {
   const [inputs, setInputs] = useState(initialInputs);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
   const [egfrInputs, setEgfrInputs] = useState(initialEgfrInputs);
   const [egfrResult, setEgfrResult] = useState(null);
   const [egfrError, setEgfrError] = useState('');
   const liveVolumes = getLiveVolumeBreakdown(inputs);
-  const liveClassification = getLiveClassification(inputs, liveVolumes);
-  const displayedResult = result || liveClassification;
+  const classificationVolumes = getClassificationVolumeBreakdown(inputs, liveVolumes);
+  const liveClassification = getLiveClassification(inputs, classificationVolumes);
+  const displayedResult = liveClassification;
+  const classificationStatus = getClassificationStatus(inputs, classificationVolumes, liveVolumes);
   const liveHtTkv =
-    liveVolumes && Number(inputs.heightM) >= 1 && Number(inputs.heightM) <= 2.5
-      ? liveVolumes.totalKidneyVolumeMl / Number(inputs.heightM)
+    classificationVolumes && Number(inputs.heightM) >= 1 && Number(inputs.heightM) <= 2.5
+      ? classificationVolumes.totalKidneyVolumeMl / Number(inputs.heightM)
       : null;
 
   function updateField(key, value) {
-    setResult(null);
-    setError('');
+    setEgfrResult(null);
+    setEgfrError('');
     setInputs((current) => ({ ...current, [key]: value }));
   }
 
   function updateKidney(side, dimension, value) {
-    setResult(null);
-    setError('');
+    setEgfrResult(null);
+    setEgfrError('');
     setInputs((current) => ({
       ...current,
       [side]: { ...current[side], [dimension]: value },
@@ -204,12 +250,14 @@ function App() {
     setEgfrInputs((current) => ({ ...current, [key]: value }));
   }
 
-  function loadClassificationExample(source) {
+  function loadClassificationExample(source, priorVolumeSource = 'calculator') {
     setInputs({
       age: '50',
       heightM: '1.7',
       morphology: 'typical',
       source,
+      priorVolumeSource,
+      measuredTkv: priorVolumeSource === 'stereology' ? '1000' : '',
       left: {
         sagittalLengthMm: '132',
         coronalLengthMm: '135',
@@ -223,51 +271,38 @@ function App() {
         depthMm: '75',
       },
     });
-    setResult(null);
-    setError('');
-  }
-
-  function loadEgfrExample() {
-    setEgfrInputs({
-      creatinine: '1.2',
-      age: '50',
-      sex: 'male',
-      className: '1C',
-      years: '5',
-    });
     setEgfrResult(null);
     setEgfrError('');
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
-    setError('');
-    setResult(null);
-
-    if (inputs.morphology !== 'typical') {
-      setError(
-        'This classification is intended only for typical, bilateral diffuse ADPKD morphology. Atypical or unconfirmed morphology cannot be classified here.',
-      );
-      return;
-    }
-
-    try {
-      const volumes = getLiveVolumeBreakdown(inputs);
-      if (!volumes) {
-        throw new RangeError('Enter all four MRI/CT dimensions (1–400 mm) for both kidneys.');
-      }
-
-      setResult({
-        ...classifyAdpkd({
-          age: Number(inputs.age),
-          heightM: Number(inputs.heightM),
-          totalKidneyVolumeMl: volumes.totalKidneyVolumeMl,
-        }),
-        ...volumes,
-      });
-    } catch (calculationError) {
-      setError(calculationError.message);
-    }
+  function loadEgfrExample() {
+    setInputs({
+      age: '50',
+      heightM: '1.7',
+      morphology: 'typical',
+      source: 'measured',
+      priorVolumeSource: 'stereology',
+      measuredTkv: '1500',
+      left: {
+        sagittalLengthMm: '132',
+        coronalLengthMm: '135',
+        widthMm: '78',
+        depthMm: '73',
+      },
+      right: {
+        sagittalLengthMm: '140',
+        coronalLengthMm: '142',
+        widthMm: '80',
+        depthMm: '75',
+      },
+    });
+    setEgfrInputs({
+      creatinine: '1.2',
+      sex: 'male',
+      years: '5',
+    });
+    setEgfrResult(null);
+    setEgfrError('');
   }
 
   function handleEgfrSubmit(event) {
@@ -276,19 +311,23 @@ function App() {
     setEgfrResult(null);
 
     try {
+      if (!liveClassification) {
+        throw new RangeError('Complete the ADPKD classification section above before estimating eGFR.');
+      }
+
       const currentEgfr = calculateEgfr2021({
         serumCreatinineMgDl: Number(egfrInputs.creatinine),
-        age: Number(egfrInputs.age),
+        age: liveClassification.age,
         sex: egfrInputs.sex,
       });
       const projection = projectEgfrByClassification({
         currentEgfr,
-        className: egfrInputs.className,
+        className: liveClassification.className,
         sex: egfrInputs.sex,
         years: Number(egfrInputs.years),
       });
 
-      setEgfrResult({ ...projection, className: egfrInputs.className });
+      setEgfrResult({ ...projection, className: liveClassification.className });
     } catch (calculationError) {
       setEgfrError(calculationError.message);
     }
@@ -296,8 +335,8 @@ function App() {
 
   function resetForm() {
     setInputs(initialInputs);
-    setResult(null);
-    setError('');
+    setEgfrResult(null);
+    setEgfrError('');
   }
 
   const numberOfClasses = 5;
@@ -366,55 +405,11 @@ function App() {
               <span className="step-count">STEP <b>01</b> / 02</span>
             </div>
 
-            <form noValidate onSubmit={handleSubmit}>
+            <div>
               <div className="card">
                 <div className="card-heading">
                   <span className="card-icon"><Icon name="plus" /></span>
-                  <div><h3>Patient measurements</h3><p>Use values from the same imaging assessment. Enter MRI/CT dimensions below to calculate TKV.</p></div>
-                </div>
-                <div className="field-grid two-up">
-                  <NumberField
-                    label="Age"
-                    unit="years"
-                    min="15"
-                    max="80"
-                    step="1"
-                    value={inputs.age}
-                    onChange={(event) => updateField('age', event.target.value)}
-                  />
-                  <NumberField
-                    label="Patient height"
-                    unit="m"
-                    min="1"
-                    max="2.5"
-                    value={inputs.heightM}
-                    onChange={(event) => updateField('heightM', event.target.value)}
-                  />
-                </div>
-                <div className="morphology-check">
-                  <label className="select-label" htmlFor="morphology">
-                    Imaging morphology
-                  </label>
-                  <select
-                    id="morphology"
-                    value={inputs.morphology}
-                    onChange={(event) => updateField('morphology', event.target.value)}
-                    required
-                  >
-                    <option value="">Select an imaging assessment</option>
-                    <option value="typical">Typical, bilateral diffuse pattern confirmed</option>
-                    <option value="atypical">Atypical or uncertain pattern</option>
-                  </select>
-                  <p className="field-hint">
-                    The 1A–1E method is not intended for atypical morphology.
-                  </p>
-                </div>
-              </div>
-
-              <div className="card">
-                <div className="card-heading">
-                  <span className="card-icon"><Icon name="plus" /></span>
-                  <div><h3>Total kidney volume</h3><p>Enter MRI/CT dimensions manually; TKV calculates automatically.</p></div>
+                  <div><h3>Choose TKV menu</h3><p>Enter MRI/CT dimensions, then use the prior measured / stereology menu for patient measurements and classification.</p></div>
                 </div>
                 <div className="method-options">
                   <label className={`method-option ${inputs.source === 'ellipsoid' ? 'selected' : ''}`}>
@@ -425,7 +420,7 @@ function App() {
                       checked={inputs.source === 'ellipsoid'}
                       onChange={() => updateField('source', 'ellipsoid')}
                     />
-                    <span><strong>MRI / CT ellipsoid</strong><small>Use four image measurements per kidney</small></span>
+                    <span><strong>MRI / CT ellipsoid</strong><small>Enter kidney dimensions and see volumes update</small></span>
                     <span className="radio-dot" />
                   </label>
                   <label className={`method-option ${inputs.source === 'measured' ? 'selected' : ''}`}>
@@ -436,62 +431,182 @@ function App() {
                       checked={inputs.source === 'measured'}
                       onChange={() => updateField('source', 'measured')}
                     />
-                    <span><strong>Prior measured / stereology</strong><small>Calculate TKV automatically from the MRI/CT dimensions below</small></span>
+                    <span><strong>Prior measured / stereology</strong><small>Use MRI/CT TKV with age and height for classification</small></span>
                     <span className="radio-dot" />
                   </label>
                 </div>
-
-                <div className="kidney-grid">
-                  <KidneyDimensions side="Right" values={inputs.right} onChange={updateKidney} />
-                  <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
-                  <p className="ellipsoid-note">
-                    Enter all image dimensions manually. TKV updates automatically; length is the mean of sagittal and coronal measurements, and volumes are converted from mm³ to mL before adding.
-                  </p>
-                </div>
-                <div className="live-volume-preview" aria-live="polite">
-                  {liveVolumes ? (
-                    <>
-                      <div className="live-volume-grid">
-                        {inputs.source === 'ellipsoid' ? (
-                          <>
-                            <span>Right kidney <strong>{numberFormat.format(liveVolumes.rightKidneyVolumeMl)} mL</strong></span>
-                            <span>Left kidney <strong>{numberFormat.format(liveVolumes.leftKidneyVolumeMl)} mL</strong></span>
-                            <span>Total kidney volume <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
-                          </>
-                        ) : (
-                          <span>Prior measured / stereology TKV <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
-                        )}
-                        {liveHtTkv !== null && (
-                          <span>Height-adjusted TKV <strong>{numberFormat.format(liveHtTkv)} mL/m</strong></span>
-                        )}
-                        {liveClassification && (
-                          <span>ADPKD class <strong>{liveClassification.className}</strong></span>
-                        )}
-                      </div>
-                      <p>Updated automatically from the measurements above.</p>
-                    </>
-                  ) : (
-                    <p>Enter all four MRI/CT dimensions for both kidneys to calculate TKV automatically.</p>
-                  )}
-                </div>
               </div>
+
+              {inputs.source === 'ellipsoid' ? (
+                <div className="card">
+                  <div className="card-heading">
+                    <span className="card-icon"><Icon name="plus" /></span>
+                    <div><h3>MRI / CT ellipsoid</h3><p>Enter image dimensions manually. Kidney volumes and TKV update automatically.</p></div>
+                  </div>
+                  <div className="kidney-grid">
+                    <KidneyDimensions side="Right" values={inputs.right} onChange={updateKidney} />
+                    <KidneyDimensions side="Left" values={inputs.left} onChange={updateKidney} />
+                    <p className="ellipsoid-note">
+                      Length is the mean of sagittal and coronal measurements. Volumes are converted from mm³ to mL, then added.
+                    </p>
+                  </div>
+                  <div className="live-volume-preview" aria-live="polite">
+                    {liveVolumes ? (
+                      <>
+                        <div className="live-volume-grid">
+                          <span>Right kidney volume <strong>{numberFormat.format(liveVolumes.rightKidneyVolumeMl)} mL</strong></span>
+                          <span>Left kidney volume <strong>{numberFormat.format(liveVolumes.leftKidneyVolumeMl)} mL</strong></span>
+                          <span>Total kidney volume (TKV) <strong>{numberFormat.format(liveVolumes.totalKidneyVolumeMl)} mL</strong></span>
+                        </div>
+                        <p>Updated automatically from the dimensions above.</p>
+                      </>
+                    ) : (
+                      <p>Enter all four MRI/CT dimensions for both kidneys to calculate the kidney volumes and TKV.</p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="card">
+                    <div className="card-heading">
+                      <span className="card-icon"><Icon name="plus" /></span>
+                      <div><h3>Choose classification method</h3><p>Select how the total kidney volume is supplied.</p></div>
+                    </div>
+                    <div className="method-options">
+                      <label className={`method-option ${inputs.priorVolumeSource === 'calculator' ? 'selected' : ''}`}>
+                        <input
+                          type="radio"
+                          name="prior-volume-source"
+                          value="calculator"
+                          checked={inputs.priorVolumeSource === 'calculator'}
+                          onChange={() => updateField('priorVolumeSource', 'calculator')}
+                        />
+                        <span><strong>ADPKD Classification using Kidney Volume Calculator</strong><small>Use TKV calculated from the MRI / CT dimensions</small></span>
+                        <span className="radio-dot" />
+                      </label>
+                      <label className={`method-option ${inputs.priorVolumeSource === 'stereology' ? 'selected' : ''}`}>
+                        <input
+                          type="radio"
+                          name="prior-volume-source"
+                          value="stereology"
+                          checked={inputs.priorVolumeSource === 'stereology'}
+                          onChange={() => updateField('priorVolumeSource', 'stereology')}
+                        />
+                        <span><strong>ADPKD Classification if Kidney Volume previously calculated by Stereology</strong><small>Enter the previously measured TKV in mL</small></span>
+                        <span className="radio-dot" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="card">
+                    <div className="card-heading">
+                      <span className="card-icon"><Icon name="plus" /></span>
+                      <div><h3>Patient measurements</h3><p>Enter patient age and height to calculate HtTKV and determine the classification.</p></div>
+                    </div>
+                    <div className={`field-grid ${inputs.priorVolumeSource === 'stereology' ? 'three-up' : 'two-up'}`}>
+                      <NumberField
+                        label="Age"
+                        unit="years"
+                        min="15"
+                        max="80"
+                        step="1"
+                        value={inputs.age}
+                        onChange={(event) => updateField('age', event.target.value)}
+                      />
+                      <NumberField
+                        label="Patient height"
+                        unit="m"
+                        min="1"
+                        max="2.5"
+                        value={inputs.heightM}
+                        onChange={(event) => updateField('heightM', event.target.value)}
+                      />
+                      {inputs.priorVolumeSource === 'stereology' && (
+                        <NumberField
+                          label="Kidney volume (TKV)"
+                          unit="mL"
+                          min="0.1"
+                          max="50000"
+                          value={inputs.measuredTkv}
+                          onChange={(event) => updateField('measuredTkv', event.target.value)}
+                        />
+                      )}
+                    </div>
+                    <div className="morphology-check">
+                      <label className="select-label" htmlFor="morphology">
+                        Imaging morphology
+                      </label>
+                      <select
+                        id="morphology"
+                        value={inputs.morphology}
+                        onChange={(event) => updateField('morphology', event.target.value)}
+                        required
+                      >
+                        <option value="">Select an imaging assessment</option>
+                        <option value="typical">Typical, bilateral diffuse pattern confirmed</option>
+                        <option value="atypical">Atypical or uncertain pattern</option>
+                      </select>
+                      <p className="field-hint">
+                        The 1A–1E method is not intended for atypical morphology.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="card">
+                    <div className="card-heading">
+                      <span className="card-icon"><Icon name="plus" /></span>
+                      <div>
+                        <h3>Kidney volume for classification</h3>
+                        <p>
+                          {inputs.priorVolumeSource === 'calculator'
+                            ? 'TKV is calculated from the MRI / CT dimensions.'
+                            : 'TKV is taken from the stereology measurement entered above.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="live-volume-preview" aria-live="polite">
+                      {classificationVolumes ? (
+                        <>
+                          <div className="live-volume-grid">
+                            <span>Total kidney volume (TKV) <strong>{numberFormat.format(classificationVolumes.totalKidneyVolumeMl)} mL</strong></span>
+                            {liveHtTkv !== null && (
+                              <span>Height-adjusted TKV <strong>{numberFormat.format(liveHtTkv)} mL/m</strong></span>
+                            )}
+                          </div>
+                          <p>Age and height are used to calculate HtTKV and classification.</p>
+                        </>
+                      ) : inputs.priorVolumeSource === 'calculator' ? (
+                        <p>Enter all four dimensions for both kidneys in the MRI / CT menu to calculate TKV.</p>
+                      ) : (
+                        <p>Enter the previously calculated stereology kidney volume above.</p>
+                      )}
+                    </div>
+                    {inputs.priorVolumeSource === 'calculator' && (
+                      <button
+                        className="reset-button"
+                        type="button"
+                        onClick={() => updateField('source', 'ellipsoid')}
+                      >
+                        {liveVolumes ? 'Edit MRI / CT dimensions' : 'Enter MRI / CT dimensions'}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
 
               <div className="sample-actions">
                 <span>Try sample data:</span>
                 <button type="button" onClick={() => loadClassificationExample('ellipsoid')}>MRI / CT dimensions</button>
-                <button type="button" onClick={() => loadClassificationExample('measured')}>Prior measured / stereology</button>
+                <button type="button" onClick={() => loadClassificationExample('measured')}>Kidney calculator classification</button>
+                <button type="button" onClick={() => loadClassificationExample('measured', 'stereology')}>Stereology classification</button>
               </div>
 
-              {error && <div className="error-message" role="alert">{error}</div>}
               <div className="form-actions">
-                <button className="primary-button" type="submit">
-                  Calculate classification <span aria-hidden="true">→</span>
-                </button>
                 <button className="reset-button" type="button" onClick={resetForm}>
                   Clear form
                 </button>
               </div>
-            </form>
+            </div>
           </div>
 
           <aside className="result-column" aria-live="polite">
@@ -535,7 +650,11 @@ function App() {
                 <div className="empty-result">
                   <div className="result-placeholder"><span>1A</span><i /><span>1E</span></div>
                   <h2>Your result<br />will appear here.</h2>
-                  <p>Enter measurements and confirm typical imaging morphology to see an estimate.</p>
+                  <p>
+                    {inputs.source === 'ellipsoid'
+                      ? 'View kidney volumes in the MRI / CT menu. Switch to Prior measured / stereology to enter patient measurements and see classification.'
+                      : classificationStatus}
+                  </p>
                   <div className="empty-divider" />
                   <div className="private-note"><span>✓</span> No patient information is stored or transmitted.</div>
                 </div>
@@ -562,9 +681,14 @@ function App() {
                 <span className="card-icon"><Icon name="plus" /></span>
                 <div>
                   <h3>eGFR inputs</h3>
-                  <p>Current eGFR uses the 2021 race-free CKD-EPI equation.</p>
+                  <p>Current eGFR uses the 2021 CKD-EPI equation. Age and ADPKD class are filled from the classification above.</p>
                 </div>
               </div>
+              <p className="field-hint egfr-auto-values">
+                Age: <strong>{liveClassification ? `${liveClassification.age} years` : 'Complete classification above'}</strong>
+                {' · '}
+                ADPKD class: <strong>{liveClassification?.className || 'Not available'}</strong>
+              </p>
               <div className="egfr-fields">
                 <NumberField
                   label="Serum creatinine"
@@ -573,15 +697,6 @@ function App() {
                   max="20"
                   value={egfrInputs.creatinine}
                   onChange={(event) => updateEgfrField('creatinine', event.target.value)}
-                />
-                <NumberField
-                  label="Age"
-                  unit="years"
-                  min="18"
-                  max="120"
-                  step="1"
-                  value={egfrInputs.age}
-                  onChange={(event) => updateEgfrField('age', event.target.value)}
                 />
                 <label className="field">
                   <span className="field-label">Sex used by CKD-EPI equation</span>
@@ -595,19 +710,6 @@ function App() {
                     <option value="male">Male</option>
                   </select>
                 </label>
-                <label className="field">
-                  <span className="field-label">ADPKD imaging class</span>
-                  <select
-                    value={egfrInputs.className}
-                    onChange={(event) => updateEgfrField('className', event.target.value)}
-                    required
-                  >
-                    <option value="">Select class</option>
-                    {Object.keys(egfrSlopes.male).map((className) => (
-                      <option key={className} value={className}>{className}</option>
-                    ))}
-                  </select>
-                </label>
                 <NumberField
                   label="Projection time"
                   unit="years"
@@ -617,9 +719,6 @@ function App() {
                   onChange={(event) => updateEgfrField('years', event.target.value)}
                 />
               </div>
-              <p className="field-hint race-free-note">
-                This calculator uses the race-free CKD-EPI 2021 equation rather than a legacy race-based equation.
-              </p>
               {egfrError && <div className="error-message" role="alert">{egfrError}</div>}
               <div className="form-actions">
                 <button className="primary-button" type="submit">
@@ -648,7 +747,7 @@ function App() {
             ) : (
               <div className="egfr-empty">
                 <h3>Results appear here</h3>
-                <p>Enter creatinine, age, sex, class, and a time horizon to calculate an estimate.</p>
+                <p>Complete the classification above, then enter serum creatinine, sex, and projection time.</p>
               </div>
             )}
           </aside>
@@ -677,7 +776,7 @@ function App() {
               <div>
                 <h3>Adjust total volume for height</h3>
                 <p className="equation">HtTKV = TKV ÷ height (m)</p>
-                <p className="formula-detail">Use height in meters. In the prior measured / stereology option, enter the MRI/CT dimensions below and TKV calculates automatically; height is used to calculate HtTKV.</p>
+                <p className="formula-detail">Use height in meters. TKV is either calculated from MRI / CT dimensions or entered from a stereology measurement; height is used to calculate HtTKV.</p>
               </div>
             </article>
             <article className="formula-item">
@@ -697,7 +796,7 @@ function App() {
               <div>
                 <h3>Calculate current eGFR (2021 CKD-EPI)</h3>
                 <p className="equation">142 × min(Scr/κ, 1)<sup>α</sup> × max(Scr/κ, 1)<sup>−1.2</sup> × 0.9938<sup>Age</sup> × 1.012 (female)</p>
-                <p className="formula-detail">Scr is an IDMS-standardized serum creatinine in mg/dL. For females κ=0.7 and α=−0.241; for males κ=0.9 and α=−0.302. This equation is race-free.</p>
+                <p className="formula-detail">Scr is an IDMS-standardized serum creatinine in mg/dL. For females κ=0.7 and α=−0.241; for males κ=0.9 and α=−0.302.</p>
               </div>
             </article>
             <article className="formula-item egfr-equation">
